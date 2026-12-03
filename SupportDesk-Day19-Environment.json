@@ -1,0 +1,34 @@
+{
+	"id": "817f4f1b-690b-4411-b565-132ddb596d1f",
+	"name": "SupportDesk Local",
+	"values": ["value": "http://localhost:3000/api"
+		{
+			"key": "baseUrl",
+			"value": "",
+			"type": "default",
+			"enabled": true
+		},
+		{
+			"key": "login token",
+			"value": "",
+			"type": "default",
+			"enabled": true
+		},
+		{
+			"key": "admin token",
+			"value": "",
+			"type": "default",
+			"enabled": true
+		},
+		{
+			"key": "customer ",
+			"value": "",
+			"type": "default",
+			"enabled": true
+		}
+	],
+	"color": 120,
+	"_postman_variable_scope": "environment",
+	"_postman_exported_at": "2026-11-30T08:26:29.757Z",
+	"_postman_exported_using": "Postman/12.38.6"
+}
