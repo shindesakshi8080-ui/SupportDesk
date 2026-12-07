@@ -22,7 +22,7 @@ services:
       context: ./apps/web
       dockerfile: Dockerfile
       args:
-        VITE_API_BASE_URL: http://localhost:3000/api
+        VITE_API_BASE_URL: /api
     image: supportdesk-frontend:day22
     container_name: supportdesk-frontend
     ports:
