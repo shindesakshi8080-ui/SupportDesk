@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
     createTicketAccessService,
     createTicketAssignmentService,
+    createCategoryService,
     createTicketUpdateService,
     summarizeTicketStatuses,
     TicketAssignmentError,
@@ -159,4 +160,21 @@ test("admin status summary includes all four states and zero counts", () => {
             },
         }
     );
+});
+
+test("category service returns repository categories for the API", async () => {
+    const categories = [
+        { id: "category-1", name: "Account access" },
+        { id: "category-2", name: "Billing" },
+    ];
+    let repositoryCalls = 0;
+    const service = createCategoryService({
+        getCategories: async () => {
+            repositoryCalls += 1;
+            return categories;
+        },
+    } as unknown as Parameters<typeof createCategoryService>[0]);
+
+    assert.deepEqual(await service.getCategories(), categories);
+    assert.equal(repositoryCalls, 1);
 });

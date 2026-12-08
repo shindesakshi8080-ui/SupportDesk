@@ -53,6 +53,19 @@ export async function getTicketSummary(
     }
 }
 
+export async function getCategories(
+    _req: Request,
+    res: Response,
+    next: NextFunction
+): Promise<void> {
+    try {
+        const categories = await ticketService.getCategories();
+        res.status(200).json({ data: categories, error: null, meta: {} });
+    } catch (error) {
+        next(error);
+    }
+}
+
 export async function assignTicket(
     req: Request,
     res: Response,

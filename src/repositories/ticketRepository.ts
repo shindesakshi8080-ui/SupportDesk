@@ -74,6 +74,13 @@ export function findCategoryById(id: string) {
     });
 }
 
+export function getCategories() {
+    return prisma.category.findMany({
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+    });
+}
+
 export function getCategoryNames() {
     return prisma.category.findMany({
         select: { name: true },

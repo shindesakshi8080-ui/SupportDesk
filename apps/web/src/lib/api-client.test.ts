@@ -259,6 +259,31 @@ test("admin ticket summary uses the protected summary endpoint", async () => {
   );
 });
 
+test("category listing uses Bearer auth and validates category IDs and names", async () => {
+  const envelope = {
+    data: [
+      { id: "category-id", name: "Account access" },
+      { id: "another-category-id", name: "Billing" },
+    ],
+    error: null,
+    meta: {},
+  };
+  const client = createApiClient(
+    "https://supportdesk.test/api",
+    async (input, init) => {
+      assert.equal(input, "https://supportdesk.test/api/tickets/categories");
+      assert.equal(init?.method, "GET");
+      assert.equal(
+        new Headers(init?.headers).get("Authorization"),
+        "Bearer customer-token"
+      );
+      return jsonResponse(envelope);
+    }
+  );
+
+  assert.deepEqual(await client.getCategories("customer-token"), envelope);
+});
+
 test("ticket assignment sends the selected agent and Bearer auth", async () => {
   const assignedTicket = {
     ...ticket,

@@ -88,6 +88,7 @@ test("all ticket endpoints reject unauthenticated requests", async () => {
         body?: object;
     }> = [
         { method: "GET", path: "/api/tickets" },
+        { method: "GET", path: "/api/tickets/categories" },
         { method: "GET", path: "/api/tickets/dashboard/summary" },
         { method: "GET", path: "/api/users" },
         { method: "GET", path: "/api/tickets/550e8400-e29b-41d4-a716-446655440000" },

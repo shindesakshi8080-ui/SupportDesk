@@ -1,6 +1,13 @@
+import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import Button from "../components/ui/Button";
+import EmptyState from "../components/ui/EmptyState";
+import ErrorState from "../components/ui/ErrorState";
+import LoadingState from "../components/ui/LoadingState";
 import { getTicketErrorMessage } from "../features/tickets/api/ticket-api";
 import TicketForm from "../features/tickets/components/TicketForm";
 import useCreateTicket from "../features/tickets/hooks/useCreateTicket";
+import { ApiClientError, getCategories } from "../lib/api-client";
 
 interface TicketCreatePageProps {
   token: string;
@@ -20,6 +27,19 @@ export default function TicketCreatePage({
     userId,
     onUnauthorized
   );
+  const categoriesQuery = useQuery({
+    queryKey: ["ticket-categories"],
+    queryFn: async () => (await getCategories(token)).data,
+  });
+
+  useEffect(() => {
+    if (
+      categoriesQuery.error instanceof ApiClientError &&
+      categoriesQuery.error.status === 401
+    ) {
+      onUnauthorized();
+    }
+  }, [categoriesQuery.error, onUnauthorized]);
 
   async function handleSubmit(data: Parameters<typeof submit>[0]) {
     const ticket = await submit(data);
@@ -44,16 +64,40 @@ export default function TicketCreatePage({
           Create a ticket
         </h1>
         <p className="mt-2 text-sm text-slate-500">
-          Describe the issue and provide a valid category UUID.
+            Describe the issue and select the category that best matches it.
         </p>
       </div>
 
-      <TicketForm
-        errorMessage={error ? getTicketErrorMessage(error) : null}
-        isSubmitting={isSubmitting}
-        onChange={clearError}
-        onSubmit={handleSubmit}
-      />
+        {categoriesQuery.isPending ? (
+          <LoadingState label="Loading categories..." />
+        ) : categoriesQuery.error ? (
+          <div className="space-y-4">
+            <ErrorState
+              message={getTicketErrorMessage(categoriesQuery.error)}
+              title="Unable to load categories"
+            />
+            <Button
+              onClick={() => void categoriesQuery.refetch()}
+              type="button"
+              variant="secondary"
+            >
+              Try again
+            </Button>
+          </div>
+        ) : categoriesQuery.data.length === 0 ? (
+          <EmptyState
+            title="No categories available"
+            message="A ticket category must be configured before you can submit a request."
+          />
+        ) : (
+          <TicketForm
+            categories={categoriesQuery.data}
+            errorMessage={error ? getTicketErrorMessage(error) : null}
+            isSubmitting={isSubmitting}
+            onChange={clearError}
+            onSubmit={handleSubmit}
+          />
+        )}
     </section>
   );
 }

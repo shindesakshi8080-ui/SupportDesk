@@ -83,6 +83,11 @@ export interface TicketComment {
   };
 }
 
+export interface Category {
+  id: string;
+  name: string;
+}
+
 export interface CreateTicketRequest {
   title: string;
   description: string;
@@ -100,6 +105,7 @@ export type TicketResponse = ApiSuccessResponse<Ticket>;
 export type UserListResponse = ApiSuccessResponse<User[]>;
 export type TicketDashboardSummaryResponse =
   ApiSuccessResponse<TicketDashboardSummary>;
+export type CategoryListResponse = ApiSuccessResponse<Category[]>;
 
 export class ApiClientError extends Error {
   readonly status: number | null;
@@ -256,6 +262,18 @@ function isTicketDashboardSummary(
 
 function isUserList(value: unknown): value is User[] {
   return Array.isArray(value) && value.every(isUser);
+}
+
+function isCategory(value: unknown): value is Category {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.name === "string"
+  );
+}
+
+function isCategoryList(value: unknown): value is Category[] {
+  return Array.isArray(value) && value.every(isCategory);
 }
 
 function isTicketComment(value: unknown): value is TicketComment {
@@ -420,6 +438,16 @@ export function createApiClient(
           Authorization: `Bearer ${token}`,
         },
       }, isTicketDashboardSummary);
+    },
+
+    getCategories(token: string): Promise<CategoryListResponse> {
+      return request("/tickets/categories", {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      }, isCategoryList);
     },
 
     getTicket(token: string, id: string): Promise<TicketResponse> {
@@ -740,6 +768,10 @@ export function getTicketDashboardSummary(
   token: string
 ): Promise<TicketDashboardSummaryResponse> {
   return apiClient.getTicketDashboardSummary(token);
+}
+
+export function getCategories(token: string): Promise<CategoryListResponse> {
+  return apiClient.getCategories(token);
 }
 
 export function getTicket(token: string, id: string): Promise<TicketResponse> {

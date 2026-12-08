@@ -76,6 +76,17 @@ export async function categoryExists(id: string) {
     return Boolean(await ticketRepository.findCategoryById(id));
 }
 
+export function createCategoryService(
+    repository: Pick<typeof ticketRepository, "getCategories">
+) {
+    return {
+        getCategories: () => repository.getCategories(),
+    };
+}
+
+const categoryService = createCategoryService(ticketRepository);
+export const getCategories = categoryService.getCategories;
+
 interface CreateTicketInput {
     title: string;
     description: string;

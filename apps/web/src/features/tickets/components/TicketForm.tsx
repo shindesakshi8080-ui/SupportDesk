@@ -2,21 +2,21 @@ import { useRef, useState, type FormEvent } from "react";
 import Button from "../../../components/ui/Button";
 import Input from "../../../components/ui/Input";
 import type {
+  Category,
   CreateTicketRequest,
   TicketPriority,
 } from "../../../lib/api-client";
 
 interface TicketFormProps {
+  categories: Category[];
   isSubmitting: boolean;
   errorMessage: string | null;
   onSubmit: (data: CreateTicketRequest) => Promise<void>;
   onChange: () => void;
 }
 
-const uuidPattern =
-  /^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/;
-
 export default function TicketForm({
+  categories,
   isSubmitting,
   errorMessage,
   onSubmit,
@@ -47,8 +47,8 @@ export default function TicketForm({
       return;
     }
 
-    if (!uuidPattern.test(categoryId)) {
-      setFieldErrors({ categoryId: "Enter a valid category UUID." });
+    if (!categoryId) {
+      setFieldErrors({ categoryId: "Select a category." });
       return;
     }
 
@@ -154,20 +154,43 @@ export default function TicketForm({
       </div>
 
       <div>
-        <Input
-          autoComplete="off"
+        <label
+          className="mb-2 block text-sm font-medium text-slate-800"
+          htmlFor="ticket-category"
+        >
+          Category <span aria-hidden="true">*</span>
+          <span className="sr-only"> (required)</span>
+        </label>
+        <select
+          aria-describedby={
+            fieldErrors?.categoryId ? "ticket-category-error" : undefined
+          }
+          aria-invalid={Boolean(fieldErrors?.categoryId)}
+          className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 disabled:cursor-not-allowed disabled:bg-slate-50"
           disabled={isSubmitting}
-          id="ticket-category-id"
-          label="Category UUID"
-          helperText="The API does not provide a category list. Enter a real category UUID supplied by your SupportDesk administrator."
-          error={fieldErrors?.categoryId}
+          id="ticket-category"
           onChange={(event) =>
             handleChange(() => setCategoryId(event.target.value))
           }
-          placeholder="Enter a category UUID provided to you"
           required
           value={categoryId}
-        />
+        >
+          <option value="">Select a category</option>
+          {categories.map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.name}
+            </option>
+          ))}
+        </select>
+        {fieldErrors?.categoryId && (
+          <p
+            className="mt-2 text-sm text-rose-700"
+            id="ticket-category-error"
+            role="alert"
+          >
+            {fieldErrors.categoryId}
+          </p>
+        )}
       </div>
 
       {errorMessage && (
