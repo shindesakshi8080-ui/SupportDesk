@@ -11,7 +11,11 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
-    include: ["src/components/**/*.test.tsx", "src/features/**/*.test.tsx"],
+    include: [
+      "src/components/**/*.test.tsx",
+      "src/features/**/*.test.tsx",
+      "src/pages/**/*.test.tsx",
+    ],
     exclude: [...configDefaults.exclude, "src/lib/api-client.test.ts"],
   },
 });

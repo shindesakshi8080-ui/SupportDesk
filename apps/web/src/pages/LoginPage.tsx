@@ -1,7 +1,12 @@
 import { useRef, useState, type FormEvent } from "react";
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
-import { ApiClientError, login, type User } from "../lib/api-client";
+import {
+  ApiClientError,
+  login,
+  register as registerCustomer,
+  type User,
+} from "../lib/api-client";
 
 interface LoginPageProps {
   onAuthenticated: (user: User, token: string) => void;
@@ -11,7 +16,8 @@ function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
-type LoginValidationField = "email" | "password";
+type AuthMode = "login" | "register";
+type ValidationField = "name" | "email" | "password";
 
 function getLoginErrorMessage(error: unknown): string {
   if (!(error instanceof ApiClientError)) {
@@ -41,6 +47,34 @@ function getLoginErrorMessage(error: unknown): string {
   return error.message || "Unable to sign in. Please try again.";
 }
 
+function getRegistrationErrorMessage(error: unknown): string {
+  if (!(error instanceof ApiClientError)) {
+    return "Something went wrong. Please try again.";
+  }
+
+  if (error.code === "EMAIL_ALREADY_REGISTERED") {
+    return "An account with this email already exists. Sign in instead.";
+  }
+
+  if (error.code === "VALIDATION_ERROR") {
+    return "Please check your name, email, and password and try again.";
+  }
+
+  if (error.code === "NETWORK_ERROR") {
+    return "We couldn't connect to SupportDesk. Check your connection and try again.";
+  }
+
+  if (error.code === "API_CONFIGURATION_ERROR") {
+    return "SupportDesk is not configured correctly. Please contact your administrator.";
+  }
+
+  if (error.status !== null && error.status >= 500) {
+    return "SupportDesk is temporarily unavailable. Please try again shortly.";
+  }
+
+  return error.message || "Unable to create your account. Please try again.";
+}
+
 function BrandMark({ large = false }: { large?: boolean }) {
   return (
     <span
@@ -63,17 +97,29 @@ function BrandMark({ large = false }: { large?: boolean }) {
 }
 
 export default function LoginPage({ onAuthenticated }: LoginPageProps) {
+  const [mode, setMode] = useState<AuthMode>("login");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [validationMessage, setValidationMessage] = useState<string | null>(
     null
   );
-  const [validationField, setValidationField] =
-    useState<LoginValidationField | null>(null);
+  const [validationField, setValidationField] = useState<ValidationField | null>(
+    null
+  );
   const submittingRef = useRef(false);
+
+  function switchMode(nextMode: AuthMode) {
+    setMode(nextMode);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setValidationMessage(null);
+    setValidationField(null);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -84,6 +130,13 @@ export default function LoginPage({ onAuthenticated }: LoginPageProps) {
 
     const normalizedEmail = email.trim();
 
+    if (mode === "register" && name.trim().length === 0) {
+      setValidationMessage("Enter your name.");
+      setValidationField("name");
+      setErrorMessage(null);
+      return;
+    }
+
     if (!isValidEmail(normalizedEmail)) {
       setValidationMessage("Enter a valid email address.");
       setValidationField("email");
@@ -91,8 +144,12 @@ export default function LoginPage({ onAuthenticated }: LoginPageProps) {
       return;
     }
 
-    if (password.length === 0) {
-      setValidationMessage("Enter your password.");
+    if (password.length === 0 || (mode === "register" && password.length < 8)) {
+      setValidationMessage(
+        mode === "register"
+          ? "Use a password with at least 8 characters."
+          : "Enter your password."
+      );
       setValidationField("password");
       setErrorMessage(null);
       return;
@@ -103,14 +160,28 @@ export default function LoginPage({ onAuthenticated }: LoginPageProps) {
     setValidationMessage(null);
     setValidationField(null);
     setErrorMessage(null);
+    setSuccessMessage(null);
 
     try {
+      if (mode === "register") {
+        await registerCustomer(name.trim(), normalizedEmail, password);
+        setSuccessMessage(
+          "Your account is ready. Sign in with the email and password you just registered."
+        );
+        setMode("login");
+        return;
+      }
+
       const {
         data: { user: authenticatedUser, token },
       } = await login(normalizedEmail, password);
       onAuthenticated(authenticatedUser, token);
     } catch (error) {
-      setErrorMessage(getLoginErrorMessage(error));
+      setErrorMessage(
+        mode === "register"
+          ? getRegistrationErrorMessage(error)
+          : getLoginErrorMessage(error)
+      );
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
@@ -129,7 +200,7 @@ export default function LoginPage({ onAuthenticated }: LoginPageProps) {
       </div>
 
       <section
-        aria-labelledby="login-heading"
+        aria-labelledby={mode === "login" ? "login-heading" : "register-heading"}
         className="relative grid w-full max-w-5xl overflow-hidden rounded-3xl border border-white bg-white shadow-[0_28px_90px_-40px_rgba(15,23,42,0.3)] lg:grid-cols-[1fr_0.92fr]"
       >
         <div className="relative hidden min-h-[620px] flex-col justify-between overflow-hidden bg-slate-950 p-10 text-white lg:flex xl:p-14">
@@ -185,29 +256,70 @@ export default function LoginPage({ onAuthenticated }: LoginPageProps) {
 
             <div className="mb-8">
               <p className="mb-2 text-sm font-semibold text-blue-700">
-                Welcome back
+                {mode === "login" ? "Welcome back" : "Get started"}
               </p>
               <h1
-                id="login-heading"
+                id={mode === "login" ? "login-heading" : "register-heading"}
                 className="text-3xl font-semibold tracking-tight text-slate-950"
               >
-                Sign in to your account
+                {mode === "login" ? "Sign in to your account" : "Create your account"}
               </h1>
               <p className="mt-3 text-sm leading-6 text-slate-500">
-                Enter your details to access your SupportDesk workspace.
+                {mode === "login"
+                  ? "Enter your details to access your SupportDesk workspace."
+                  : "Create a customer account to submit and track support requests."}
               </p>
             </div>
 
+            {successMessage && (
+              <div
+                className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-5 text-emerald-800"
+                role="status"
+              >
+                {successMessage}
+              </div>
+            )}
+
             <form
+              aria-label={mode === "login" ? "Sign in" : "Create account"}
               className="space-y-5"
               noValidate
               onSubmit={handleSubmit}
               aria-busy={isSubmitting}
             >
+              {mode === "register" && (
+                <div>
+                  <Input
+                    autoComplete="name"
+                    autoFocus
+                    disabled={isSubmitting}
+                    id="name"
+                    label="Full name"
+                    name="name"
+                    onChange={(event) => {
+                      setName(event.target.value);
+                      setValidationMessage(null);
+                      setValidationField(null);
+                      setErrorMessage(null);
+                    }}
+                    placeholder="Your name"
+                    required
+                    type="text"
+                    value={name}
+                    aria-invalid={validationField === "name"}
+                    aria-describedby={
+                      validationField === "name"
+                        ? "auth-validation-error"
+                        : undefined
+                    }
+                  />
+                </div>
+              )}
+
               <div>
                 <Input
                   autoComplete="email"
-                  autoFocus
+                  autoFocus={mode === "login"}
                   disabled={isSubmitting}
                   id="email"
                   label="Email address"
@@ -225,7 +337,7 @@ export default function LoginPage({ onAuthenticated }: LoginPageProps) {
                   aria-invalid={validationField === "email"}
                   aria-describedby={
                     validationField === "email"
-                      ? "login-validation-error"
+                      ? "auth-validation-error"
                       : undefined
                   }
                 />
@@ -233,26 +345,33 @@ export default function LoginPage({ onAuthenticated }: LoginPageProps) {
 
               <div className="relative">
                 <Input
-                  autoComplete="current-password"
+                  autoComplete={mode === "login" ? "current-password" : "new-password"}
                   className="pr-12"
                   disabled={isSubmitting}
                   id="password"
                   label="Password"
                   name="password"
+                  helperText={
+                    mode === "register" ? "Use at least 8 characters." : undefined
+                  }
                   onChange={(event) => {
                     setPassword(event.target.value);
                     setValidationMessage(null);
                     setValidationField(null);
                     setErrorMessage(null);
                   }}
-                  placeholder="Enter your password"
+                  placeholder={
+                    mode === "register"
+                      ? "At least 8 characters"
+                      : "Enter your password"
+                  }
                   required
                   type={showPassword ? "text" : "password"}
                   value={password}
                   aria-invalid={validationField === "password"}
                   aria-describedby={
                     validationField === "password"
-                      ? "login-validation-error"
+                      ? "auth-validation-error"
                       : undefined
                   }
                 />
@@ -307,7 +426,7 @@ export default function LoginPage({ onAuthenticated }: LoginPageProps) {
               {validationMessage && (
                 <p
                   className="text-sm text-rose-700"
-                  id="login-validation-error"
+                  id="auth-validation-error"
                   role="alert"
                 >
                   {validationMessage}
@@ -328,11 +447,32 @@ export default function LoginPage({ onAuthenticated }: LoginPageProps) {
                 loading={isSubmitting}
                 type="submit"
               >
-                {isSubmitting ? "Signing in..." : "Sign in"}
+                {isSubmitting
+                  ? mode === "login"
+                    ? "Signing in..."
+                    : "Creating account..."
+                  : mode === "login"
+                    ? "Sign in"
+                    : "Create account"}
               </Button>
             </form>
 
-            <p className="mt-8 text-center text-xs leading-5 text-slate-400">
+            <p className="mt-7 text-center text-sm text-slate-600">
+              {mode === "login"
+                ? "New to SupportDesk?"
+                : "Already have an account?"}{" "}
+              <button
+                className="font-semibold text-blue-700 underline decoration-blue-300 underline-offset-4 hover:text-blue-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                onClick={() =>
+                  switchMode(mode === "login" ? "register" : "login")
+                }
+                type="button"
+              >
+                {mode === "login" ? "Create an account" : "Sign in"}
+              </button>
+            </p>
+
+            <p className="mt-5 text-center text-xs leading-5 text-slate-400">
               Your workspace access is managed by your SupportDesk
               administrator.
             </p>

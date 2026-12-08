@@ -13,6 +13,10 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface RegistrationRequest extends LoginRequest {
+  name: string;
+}
+
 export interface ApiSuccessResponse<T> {
   data: T;
   error: null;
@@ -297,6 +301,19 @@ export function createApiClient(
   }
 
   return {
+    register(name: string, email: string, password: string): Promise<LoginResponse> {
+      const body: RegistrationRequest = { name, email, password };
+
+      return request("/auth/register", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify(body),
+      }, isLoginData);
+    },
+
     login(email: string, password: string): Promise<LoginResponse> {
       const body: LoginRequest = { email, password };
 
@@ -600,6 +617,14 @@ export function createApiClient(
 const apiClient = createApiClient(
   import.meta.env?.VITE_API_BASE_URL ?? ""
 );
+
+export function register(
+  name: string,
+  email: string,
+  password: string
+): Promise<LoginResponse> {
+  return apiClient.register(name, email, password);
+}
 
 export function login(
   email: string,

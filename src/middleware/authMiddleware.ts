@@ -93,4 +93,36 @@ export async function authenticate(
     }
 }
 
+export function requireAdmin(
+    req: Request,
+    res: Response,
+    next: NextFunction
+): void {
+    if (!req.authUser) {
+        res.status(401).json({
+            data: null,
+            error: {
+                code: "UNAUTHORIZED",
+                message: "Authentication is required",
+            },
+            meta: {},
+        });
+        return;
+    }
+
+    if (req.authUser.role !== "ADMIN") {
+        res.status(403).json({
+            data: null,
+            error: {
+                code: "FORBIDDEN",
+                message: "You are not allowed to access this resource",
+            },
+            meta: {},
+        });
+        return;
+    }
+
+    next();
+}
+
 export type { AuthenticatedUser };

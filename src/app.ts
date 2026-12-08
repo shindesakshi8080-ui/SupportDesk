@@ -1,5 +1,6 @@
 import express from "express";
 import authRoutes from "./routes/authRoutes";
+import userRoutes from "./routes/userRoutes";
 import ticketRoutes from "./routes/ticketRoutes";
 import aiRoutes from "./routes/aiRoutes";
 import requestLogger from "./middleware/requestLogger";
@@ -33,6 +34,7 @@ app.get("/health", (req, res) => {
 app.use("/api/tickets", aiRoutes);
 app.use("/api/tickets", ticketRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
 
 // 404 Not Found Handler
 app.use((req, res) => {

@@ -66,6 +66,28 @@ test("login returns the successful backend envelope unchanged", async () => {
   assert.deepEqual(await client.login(user.email, "example-password"), loginEnvelope);
 });
 
+test("registration posts customer fields without a role and preserves its response", async () => {
+  const client = createApiClient(
+    "https://supportdesk.test/api",
+    async (input, init) => {
+      assert.equal(input, "https://supportdesk.test/api/auth/register");
+      assert.equal(init?.method, "POST");
+      assert.deepEqual(JSON.parse(String(init?.body)), {
+        name: user.name,
+        email: user.email,
+        password: "example-password",
+      });
+
+      return jsonResponse(loginEnvelope, 201);
+    }
+  );
+
+  assert.deepEqual(
+    await client.register(user.name, user.email, "example-password"),
+    loginEnvelope
+  );
+});
+
 test("login retains invalid-credentials status and error envelope", async () => {
   const errorEnvelope: ApiErrorResponse = {
     data: null,
