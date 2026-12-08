@@ -1,24 +1,69 @@
 import prisma from "../config/prisma";
 
+const ticketRelations = {
+    user: {
+        select: { id: true, name: true, email: true, role: true },
+    },
+    assignedAgent: {
+        select: { id: true, name: true, email: true, role: true },
+    },
+} as const;
+
 export function getAllTickets() {
-    return prisma.ticket.findMany();
+    return prisma.ticket.findMany({
+        include: ticketRelations,
+        orderBy: { updatedAt: "desc" },
+    });
 }
 
 export function getTicketsByUserId(userId: string) {
     return prisma.ticket.findMany({
         where: { userId },
+        include: ticketRelations,
+        orderBy: { updatedAt: "desc" },
+    });
+}
+
+export function getTicketsByAssignedAgentId(assignedAgentId: string) {
+    return prisma.ticket.findMany({
+        where: { assignedAgentId },
+        include: ticketRelations,
+        orderBy: { updatedAt: "desc" },
+    });
+}
+
+export function findAgentById(id: string) {
+    return prisma.user.findFirst({
+        where: { id, role: "AGENT" },
+        select: { id: true, name: true, email: true, role: true },
     });
 }
 
 export function getTicketById(id: string) {
     return prisma.ticket.findUnique({
-        where: { id }
+        where: { id },
+        include: ticketRelations,
     });
 }
 
 export function getTicketByIdForUser(id: string, userId: string) {
     return prisma.ticket.findFirst({
         where: { id, userId },
+        include: ticketRelations,
+    });
+}
+
+export function getTicketByIdForAgent(id: string, assignedAgentId: string) {
+    return prisma.ticket.findFirst({
+        where: { id, assignedAgentId },
+        include: ticketRelations,
+    });
+}
+
+export function getTicketStatusCounts() {
+    return prisma.ticket.groupBy({
+        by: ["status"],
+        _count: { _all: true },
     });
 }
 
@@ -124,8 +169,21 @@ export function updateTicket(id: string, data: {
         data: {
             ...data,
             updatedAt: new Date(),
-        }
+        },
+        include: ticketRelations,
     });
+}
+
+export async function assignTicket(id: string, assignedAgentId: string | null) {
+    const result = await prisma.ticket.updateMany({
+        where: { id },
+        data: {
+            assignedAgentId,
+            updatedAt: new Date(),
+        },
+    });
+
+    return result.count > 0 ? getTicketById(id) : null;
 }
 
 export async function updateTicketForUser(
@@ -146,4 +204,24 @@ export async function updateTicketForUser(
     }
 
     return getTicketByIdForUser(id, userId);
+}
+
+export async function updateTicketForAgent(
+    id: string,
+    assignedAgentId: string,
+    data: { status: "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED" }
+) {
+    const result = await prisma.ticket.updateMany({
+        where: { id, assignedAgentId },
+        data: {
+            status: data.status,
+            updatedAt: new Date(),
+        },
+    });
+
+    if (result.count === 0) {
+        return null;
+    }
+
+    return getTicketByIdForAgent(id, assignedAgentId);
 }

@@ -1,9 +1,11 @@
 import { Router } from "express";
 import * as ticketController from "../controllers/ticketController";
-import { authenticate } from "../middleware/authMiddleware";
+import { authenticate, requireAdmin } from "../middleware/authMiddleware";
 
 const router = Router();
 
+router.get("/dashboard/summary", authenticate, requireAdmin, ticketController.getTicketSummary);
+router.patch("/:id/assignment", authenticate, requireAdmin, ticketController.assignTicket);
 router.get("/", authenticate, ticketController.getAllTickets);
 router.get("/:id", authenticate, ticketController.getTicketById);
 router.post("/", authenticate, ticketController.createTicket);

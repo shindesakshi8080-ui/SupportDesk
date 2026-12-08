@@ -13,6 +13,7 @@ interface TicketDetailsProps {
   userId: string;
   onUnauthorized: () => void;
   canManage: boolean;
+  canEditTitle: boolean;
   isUpdating: boolean;
   errorMessage: string | null;
   onUpdate: (updates: UpdateTicketRequest) => Promise<Ticket | null>;
@@ -46,6 +47,7 @@ export default function TicketDetails({
   userId,
   onUnauthorized,
   canManage,
+  canEditTitle,
   isUpdating,
   errorMessage,
   onUpdate,
@@ -82,17 +84,30 @@ export default function TicketDetails({
           <dl className="mt-5 space-y-4">
             <DetailItem label="Created" value={formatDate(ticket.createdAt)} />
             <DetailItem label="Last updated" value={formatDate(ticket.updatedAt)} />
-            <DetailItem label="Requester ID" value={ticket.userId} />
+            <DetailItem
+              label="Customer"
+              value={ticket.user?.name ?? ticket.userId}
+            />
+            {ticket.user?.email && (
+              <DetailItem label="Customer email" value={ticket.user.email} />
+            )}
             <DetailItem label="Category ID" value={ticket.categoryId} />
             <DetailItem
-              label="Assigned agent ID"
-              value={ticket.assignedAgentId ?? "Unassigned"}
+              label="Assigned agent"
+              value={ticket.assignedAgent?.name ?? "Unassigned"}
             />
+            {ticket.assignedAgent?.email && (
+              <DetailItem
+                label="Agent email"
+                value={ticket.assignedAgent.email}
+              />
+            )}
           </dl>
         </aside>
       </div>
       {canManage && (
         <TicketUpdateForm
+          canEditTitle={canEditTitle}
           errorMessage={errorMessage}
           isUpdating={isUpdating}
           onClearError={onClearUpdateError}

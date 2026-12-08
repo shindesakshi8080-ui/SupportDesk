@@ -27,6 +27,10 @@ export const customerUpdateTicketSchema = z.object({
     }
 );
 
+export const assignTicketSchema = z.object({
+    assignedAgentId: z.string().uuid().nullable(),
+}).strict();
+
 export const createTicketCommentSchema = z.object({
     message: z.string()
         .max(2_000, "Comment cannot exceed 2000 characters")

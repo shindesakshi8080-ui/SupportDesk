@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import AppLayout from "./components/layout/AppLayout";
 import ErrorState from "./components/ui/ErrorState";
+import AdminDashboardPage from "./pages/AdminDashboardPage";
+import AgentDashboardPage from "./pages/AgentDashboardPage";
 import LoginPage from "./pages/LoginPage";
 import TicketCreatePage from "./pages/TicketCreatePage";
 import TicketDetailPage from "./pages/TicketDetailPage";
@@ -92,13 +94,27 @@ export default function App() {
       user={session.user}
     >
       {route.name === "workspace" ? (
-        <TicketListPage
-          mode="dashboard"
-          onUnauthorized={logout}
-          role={session.user.role}
-          token={session.token}
-          userId={session.user.id}
-        />
+        session.user.role === "ADMIN" ? (
+          <AdminDashboardPage
+            onUnauthorized={logout}
+            token={session.token}
+            userId={session.user.id}
+          />
+        ) : session.user.role === "AGENT" ? (
+          <AgentDashboardPage
+            onUnauthorized={logout}
+            token={session.token}
+            userId={session.user.id}
+          />
+        ) : (
+          <TicketListPage
+            mode="dashboard"
+            onUnauthorized={logout}
+            role={session.user.role}
+            token={session.token}
+            userId={session.user.id}
+          />
+        )
       ) : route.name === "tickets" ? (
         <TicketListPage
           onUnauthorized={logout}

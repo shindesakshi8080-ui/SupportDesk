@@ -6,7 +6,9 @@ import {
     customerUpdateTicketSchema,
     createTicketCommentSchema,
     updateTicketSchema,
+    assignTicketSchema,
 } from "../validators/ticketValidator";
+import { TicketAssignmentError } from "../services/ticketService";
 
 export async function getAllTickets(
     req: Request,
@@ -34,6 +36,91 @@ export async function getAllTickets(
             meta: {},
         });
     } catch (error) {
+        next(error);
+    }
+}
+
+export async function getTicketSummary(
+    _req: Request,
+    res: Response,
+    next: NextFunction
+): Promise<void> {
+    try {
+        const summary = await ticketService.getTicketSummary();
+        res.status(200).json({ data: summary, error: null, meta: {} });
+    } catch (error) {
+        next(error);
+    }
+}
+
+export async function assignTicket(
+    req: Request,
+    res: Response,
+    next: NextFunction
+): Promise<void> {
+    const id = z.string().uuid().safeParse(req.params.id);
+    if (!id.success) {
+        res.status(400).json({
+            data: null,
+            error: {
+                code: "INVALID_TICKET_ID",
+                message: "Ticket ID must be a valid UUID",
+            },
+            meta: {},
+        });
+        return;
+    }
+
+    const validation = assignTicketSchema.safeParse(req.body);
+    if (!validation.success) {
+        res.status(400).json({
+            data: null,
+            error: {
+                code: "VALIDATION_ERROR",
+                message: "Invalid ticket assignment data",
+            },
+            meta: {},
+        });
+        return;
+    }
+
+    if (!req.authUser) {
+        res.status(401).json({
+            data: null,
+            error: {
+                code: "UNAUTHORIZED",
+                message: "Authentication is required",
+            },
+            meta: {},
+        });
+        return;
+    }
+
+    try {
+        const ticket = await ticketService.assignTicket(
+            id.data,
+            validation.data.assignedAgentId,
+            req.authUser
+        );
+        if (!ticket) {
+            res.status(404).json({
+                data: null,
+                error: { code: "TICKET_NOT_FOUND", message: "Ticket not found" },
+                meta: {},
+            });
+            return;
+        }
+
+        res.status(200).json({ data: ticket, error: null, meta: {} });
+    } catch (error) {
+        if (error instanceof TicketAssignmentError) {
+            res.status(error.statusCode).json({
+                data: null,
+                error: { code: error.code, message: error.message },
+                meta: {},
+            });
+            return;
+        }
         next(error);
     }
 }

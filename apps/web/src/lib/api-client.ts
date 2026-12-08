@@ -57,6 +57,20 @@ export interface Ticket {
   categoryId: string;
   createdAt: string;
   updatedAt: string;
+  user?: TicketUserSummary;
+  assignedAgent?: TicketUserSummary | null;
+}
+
+export interface TicketUserSummary {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+}
+
+export interface TicketDashboardSummary {
+  total: number;
+  byStatus: Record<TicketStatus, number>;
 }
 
 export interface TicketComment {
@@ -83,6 +97,9 @@ export interface UpdateTicketRequest {
 
 export type TicketListResponse = ApiSuccessResponse<Ticket[]>;
 export type TicketResponse = ApiSuccessResponse<Ticket>;
+export type UserListResponse = ApiSuccessResponse<User[]>;
+export type TicketDashboardSummaryResponse =
+  ApiSuccessResponse<TicketDashboardSummary>;
 
 export class ApiClientError extends Error {
   readonly status: number | null;
@@ -180,6 +197,15 @@ function isTicketPriority(value: unknown): value is TicketPriority {
 }
 
 function isTicket(value: unknown): value is Ticket {
+  const isTicketUser = (candidate: unknown): candidate is TicketUserSummary =>
+    isRecord(candidate) &&
+    typeof candidate.id === "string" &&
+    typeof candidate.name === "string" &&
+    typeof candidate.email === "string" &&
+    (candidate.role === "ADMIN" ||
+      candidate.role === "AGENT" ||
+      candidate.role === "CUSTOMER");
+
   return (
     isRecord(value) &&
     typeof value.id === "string" &&
@@ -193,7 +219,11 @@ function isTicket(value: unknown): value is Ticket {
       value.assignedAgentId === null) &&
     typeof value.categoryId === "string" &&
     typeof value.createdAt === "string" &&
-    typeof value.updatedAt === "string"
+    typeof value.updatedAt === "string" &&
+    (value.user === undefined || isTicketUser(value.user)) &&
+    (value.assignedAgent === undefined ||
+      value.assignedAgent === null ||
+      isTicketUser(value.assignedAgent))
   );
 }
 
@@ -203,6 +233,29 @@ function isTicketList(value: unknown): value is Ticket[] {
 
 function isTicketData(value: unknown): value is Ticket {
   return isTicket(value);
+}
+
+function isTicketDashboardSummary(
+  value: unknown
+): value is TicketDashboardSummary {
+  if (
+    !isRecord(value) ||
+    typeof value.total !== "number" ||
+    !isRecord(value.byStatus)
+  ) {
+    return false;
+  }
+
+  return (
+    typeof value.byStatus.OPEN === "number" &&
+    typeof value.byStatus.IN_PROGRESS === "number" &&
+    typeof value.byStatus.RESOLVED === "number" &&
+    typeof value.byStatus.CLOSED === "number"
+  );
+}
+
+function isUserList(value: unknown): value is User[] {
+  return Array.isArray(value) && value.every(isUser);
 }
 
 function isTicketComment(value: unknown): value is TicketComment {
@@ -345,6 +398,28 @@ export function createApiClient(
           Authorization: `Bearer ${token}`,
         },
       }, isTicketList);
+    },
+
+    getUsers(token: string): Promise<UserListResponse> {
+      return request("/users", {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      }, isUserList);
+    },
+
+    getTicketDashboardSummary(
+      token: string
+    ): Promise<TicketDashboardSummaryResponse> {
+      return request("/tickets/dashboard/summary", {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      }, isTicketDashboardSummary);
     },
 
     getTicket(token: string, id: string): Promise<TicketResponse> {
@@ -611,6 +686,22 @@ export function createApiClient(
         body: JSON.stringify(updates),
       }, isTicketData);
     },
+
+    assignTicket(
+      token: string,
+      id: string,
+      assignedAgentId: string | null
+    ): Promise<TicketResponse> {
+      return request(`/tickets/${encodeURIComponent(id)}/assignment`, {
+        method: "PATCH",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ assignedAgentId }),
+      }, isTicketData);
+    },
   };
 }
 
@@ -639,6 +730,16 @@ export function getCurrentUser(token: string): Promise<CurrentUserResponse> {
 
 export function getTickets(token: string): Promise<TicketListResponse> {
   return apiClient.getTickets(token);
+}
+
+export function getUsers(token: string): Promise<UserListResponse> {
+  return apiClient.getUsers(token);
+}
+
+export function getTicketDashboardSummary(
+  token: string
+): Promise<TicketDashboardSummaryResponse> {
+  return apiClient.getTicketDashboardSummary(token);
 }
 
 export function getTicket(token: string, id: string): Promise<TicketResponse> {
@@ -690,4 +791,12 @@ export function updateTicket(
   updates: UpdateTicketRequest
 ): Promise<TicketResponse> {
   return apiClient.updateTicket(token, id, updates);
+}
+
+export function assignTicket(
+  token: string,
+  id: string,
+  assignedAgentId: string | null
+): Promise<TicketResponse> {
+  return apiClient.assignTicket(token, id, assignedAgentId);
 }

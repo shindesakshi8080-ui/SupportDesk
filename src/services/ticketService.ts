@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Prisma, type Role } from "@prisma/client";
+import { Prisma, type Role, type TicketStatus } from "@prisma/client";
 import * as ticketRepository from "../repositories/ticketRepository";
 
 export interface TicketActor {
@@ -11,30 +11,66 @@ export function getTicketListUserId(actor: TicketActor): string | undefined {
     return actor.role === "CUSTOMER" ? actor.id : undefined;
 }
 
+export function getTicketListAssignedAgentId(
+    actor: TicketActor
+): string | undefined {
+    return actor.role === "AGENT" ? actor.id : undefined;
+}
+
 export function canUpdateTicketFields(
     role: Role,
     fields: string[]
 ): boolean {
     const allowedFields = role === "CUSTOMER"
         ? ["title"]
-        : ["title", "status"];
+        : role === "AGENT"
+            ? ["status"]
+            : ["title", "status"];
 
     return fields.every((field) => allowedFields.includes(field));
 }
 
-export async function getAllTickets(actor: TicketActor) {
-    const userId = getTicketListUserId(actor);
-    return userId
-        ? ticketRepository.getTicketsByUserId(userId)
-        : ticketRepository.getAllTickets();
+type TicketAccessRepository = Pick<
+    typeof ticketRepository,
+    | "getAllTickets"
+    | "getTicketsByUserId"
+    | "getTicketsByAssignedAgentId"
+    | "getTicketById"
+    | "getTicketByIdForUser"
+    | "getTicketByIdForAgent"
+>;
+
+export function createTicketAccessService(repository: TicketAccessRepository) {
+    return {
+        getAllTickets(actor: TicketActor) {
+            const userId = getTicketListUserId(actor);
+            if (userId) {
+                return repository.getTicketsByUserId(userId);
+            }
+
+            const assignedAgentId = getTicketListAssignedAgentId(actor);
+            if (assignedAgentId) {
+                return repository.getTicketsByAssignedAgentId(assignedAgentId);
+            }
+
+            return repository.getAllTickets();
+        },
+
+        getTicketById(id: string, actor: TicketActor) {
+            if (actor.role === "CUSTOMER") {
+                return repository.getTicketByIdForUser(id, actor.id);
+            }
+            if (actor.role === "AGENT") {
+                return repository.getTicketByIdForAgent(id, actor.id);
+            }
+            return repository.getTicketById(id);
+        },
+    };
 }
 
-export async function getTicketById(id: string, actor: TicketActor) {
-    const userId = getTicketListUserId(actor);
-    return userId
-        ? ticketRepository.getTicketByIdForUser(id, userId)
-        : ticketRepository.getTicketById(id);
-}
+const ticketAccessService = createTicketAccessService(ticketRepository);
+export const getAllTickets = ticketAccessService.getAllTickets;
+export const getTicketById = ticketAccessService.getTicketById;
 
 export async function categoryExists(id: string) {
     return Boolean(await ticketRepository.findCategoryById(id));
@@ -90,25 +126,125 @@ export function createTicket(data: CreateTicketInput, userId: string) {
     return createTicketWithRetry(data, userId, 0);
 }
 
-export async function updateTicket(
-    id: string,
-    data: {
-        title?: string;
-        status?: "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED";
-    },
-    actor: TicketActor
-) {
-    if (actor.role === "CUSTOMER") {
-        if (data.title === undefined) {
-            return null;
-        }
+type TicketUpdateRepository = Pick<
+    typeof ticketRepository,
+    "updateTicket" | "updateTicketForUser" | "updateTicketForAgent"
+>;
 
-        return ticketRepository.updateTicketForUser(id, actor.id, {
-            title: data.title,
-        });
+export function createTicketUpdateService(repository: TicketUpdateRepository) {
+    return {
+        updateTicket(
+            id: string,
+            data: {
+                title?: string;
+                status?: "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED";
+            },
+            actor: TicketActor
+        ) {
+            if (actor.role === "CUSTOMER") {
+                if (data.title === undefined) {
+                    return Promise.resolve(null);
+                }
+
+                return repository.updateTicketForUser(id, actor.id, {
+                    title: data.title,
+                });
+            }
+
+            if (actor.role === "AGENT") {
+                if (data.status === undefined || data.title !== undefined) {
+                    return Promise.resolve(null);
+                }
+
+                return repository.updateTicketForAgent(id, actor.id, {
+                    status: data.status,
+                });
+            }
+
+            return repository.updateTicket(id, data);
+        },
+    };
+}
+
+const ticketUpdateService = createTicketUpdateService(ticketRepository);
+export const updateTicket = ticketUpdateService.updateTicket;
+
+export class TicketAssignmentError extends Error {
+    constructor(
+        message: string,
+        public statusCode: number,
+        public code: string
+    ) {
+        super(message);
+        this.name = "TicketAssignmentError";
+    }
+}
+
+type TicketAssignmentRepository = Pick<
+    typeof ticketRepository,
+    "findAgentById" | "assignTicket"
+>;
+
+export function createTicketAssignmentService(
+    repository: TicketAssignmentRepository
+) {
+    return {
+        async assignTicket(
+            id: string,
+            assignedAgentId: string | null,
+            actor: TicketActor
+        ) {
+            if (actor.role !== "ADMIN") {
+                throw new TicketAssignmentError(
+                    "Only admins can assign tickets",
+                    403,
+                    "FORBIDDEN"
+                );
+            }
+
+            if (
+                assignedAgentId !== null &&
+                !(await repository.findAgentById(assignedAgentId))
+            ) {
+                throw new TicketAssignmentError(
+                    "The selected user is not an agent",
+                    404,
+                    "AGENT_NOT_FOUND"
+                );
+            }
+
+            return repository.assignTicket(id, assignedAgentId);
+        },
+    };
+}
+
+const ticketAssignmentService =
+    createTicketAssignmentService(ticketRepository);
+export const assignTicket = ticketAssignmentService.assignTicket;
+
+export function summarizeTicketStatuses(
+    groupedCounts: Array<{ status: TicketStatus; _count: { _all: number } }>
+) {
+    const byStatus: Record<TicketStatus, number> = {
+        OPEN: 0,
+        IN_PROGRESS: 0,
+        RESOLVED: 0,
+        CLOSED: 0,
+    };
+
+    for (const { status, _count } of groupedCounts) {
+        byStatus[status] = _count._all;
     }
 
-    return ticketRepository.updateTicket(id, data);
+    return {
+        total: Object.values(byStatus).reduce((total, count) => total + count, 0),
+        byStatus,
+    };
+}
+
+export async function getTicketSummary() {
+    const groupedCounts = await ticketRepository.getTicketStatusCounts();
+    return summarizeTicketStatuses(groupedCounts);
 }
 
 export function createTicketCommentService(dependencies: {

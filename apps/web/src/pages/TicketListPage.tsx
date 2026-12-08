@@ -57,7 +57,9 @@ export default function TicketListPage({
               ? dashboardDescription
               : role === "CUSTOMER"
                 ? "View tickets submitted by you."
-                : "View all tickets available to your account."}
+                : role === "AGENT"
+                  ? "View tickets assigned to your account."
+                  : "View and manage all customer tickets."}
           </p>
         </div>
         <a

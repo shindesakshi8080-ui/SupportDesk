@@ -23,17 +23,20 @@ test("customer ticket visibility is scoped to the authenticated user", () => {
     );
 });
 
-test("customers can update only title while agents and admins can update title and status", () => {
+test("customers update titles, agents update status, and admins update both fields", () => {
     assert.equal(canUpdateTicketFields("CUSTOMER", ["title"]), true);
     assert.equal(canUpdateTicketFields("CUSTOMER", ["status"]), false);
     assert.equal(canUpdateTicketFields("CUSTOMER", ["title", "userId"]), false);
 
-    for (const role of ["AGENT", "ADMIN"] as const) {
-        assert.equal(canUpdateTicketFields(role, ["title"]), true);
-        assert.equal(canUpdateTicketFields(role, ["status"]), true);
-        assert.equal(canUpdateTicketFields(role, ["title", "status"]), true);
-        assert.equal(canUpdateTicketFields(role, ["assignedAgentId"]), false);
-    }
+    assert.equal(canUpdateTicketFields("AGENT", ["title"]), false);
+    assert.equal(canUpdateTicketFields("AGENT", ["status"]), true);
+    assert.equal(canUpdateTicketFields("AGENT", ["title", "status"]), false);
+    assert.equal(canUpdateTicketFields("AGENT", ["assignedAgentId"]), false);
+
+    assert.equal(canUpdateTicketFields("ADMIN", ["title"]), true);
+    assert.equal(canUpdateTicketFields("ADMIN", ["status"]), true);
+    assert.equal(canUpdateTicketFields("ADMIN", ["title", "status"]), true);
+    assert.equal(canUpdateTicketFields("ADMIN", ["assignedAgentId"]), false);
 });
 
 let server: Server | undefined;
@@ -43,9 +46,12 @@ before(async () => {
     process.env.JWT_SECRET = "ticket-authorization-tests-secret-32";
     const routeModule = await import("../routes/ticketRoutes.js");
     const ticketRoutes = routeModule.default as unknown as Router;
+    const userRouteModule = await import("../routes/userRoutes.js");
+    const userRoutes = userRouteModule.default as unknown as Router;
     const app = express();
     app.use(express.json());
     app.use("/api/tickets", ticketRoutes);
+    app.use("/api/users", userRoutes);
 
     const testServer = app.listen(0, "127.0.0.1");
     server = testServer;
@@ -56,7 +62,7 @@ before(async () => {
         throw new Error("Unable to determine test server address");
     }
 
-    baseUrl = `http://127.0.0.1:${address.port}/api/tickets`;
+    baseUrl = `http://127.0.0.1:${address.port}`;
 });
 
 after(async () => {
@@ -81,11 +87,13 @@ test("all ticket endpoints reject unauthenticated requests", async () => {
         path: string;
         body?: object;
     }> = [
-        { method: "GET", path: "" },
-        { method: "GET", path: "/550e8400-e29b-41d4-a716-446655440000" },
+        { method: "GET", path: "/api/tickets" },
+        { method: "GET", path: "/api/tickets/dashboard/summary" },
+        { method: "GET", path: "/api/users" },
+        { method: "GET", path: "/api/tickets/550e8400-e29b-41d4-a716-446655440000" },
         {
             method: "POST",
-            path: "",
+            path: "/api/tickets",
             body: {
                 title: "Test ticket",
                 description: "Test description",
@@ -94,16 +102,21 @@ test("all ticket endpoints reject unauthenticated requests", async () => {
         },
         {
             method: "PATCH",
-            path: "/550e8400-e29b-41d4-a716-446655440000",
+            path: "/api/tickets/550e8400-e29b-41d4-a716-446655440000",
             body: { title: "Changed title" },
         },
         {
+            method: "PATCH",
+            path: "/api/tickets/550e8400-e29b-41d4-a716-446655440000/assignment",
+            body: { assignedAgentId: "550e8400-e29b-41d4-a716-446655440001" },
+        },
+        {
             method: "GET",
-            path: "/550e8400-e29b-41d4-a716-446655440000/comments",
+            path: "/api/tickets/550e8400-e29b-41d4-a716-446655440000/comments",
         },
         {
             method: "POST",
-            path: "/550e8400-e29b-41d4-a716-446655440000/comments",
+            path: "/api/tickets/550e8400-e29b-41d4-a716-446655440000/comments",
             body: { message: "A comment" },
         },
     ];

@@ -71,4 +71,28 @@ describe("TicketUpdateForm", () => {
       "Title cannot be empty."
     );
   });
+
+  it("lets an agent update status without exposing title editing", async () => {
+    const user = userEvent.setup();
+    const onUpdate = vi.fn().mockResolvedValue({
+      ...ticket,
+      status: "IN_PROGRESS",
+    });
+    render(
+      <TicketUpdateForm
+        canEditTitle={false}
+        errorMessage={null}
+        isUpdating={false}
+        onClearError={vi.fn()}
+        onUpdate={onUpdate}
+        ticket={ticket}
+      />
+    );
+
+    expect(screen.queryByRole("textbox", { name: /Title/ })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Status"), "IN_PROGRESS");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(onUpdate).toHaveBeenCalledWith({ status: "IN_PROGRESS" });
+  });
 });

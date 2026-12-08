@@ -65,6 +65,7 @@ export default function TicketDetailPage({
         />
       ) : ticket ? (
         <TicketDetails
+          canEditTitle={role === "ADMIN"}
           canManage={role === "AGENT" || role === "ADMIN"}
           errorMessage={
             ticketUpdate.error

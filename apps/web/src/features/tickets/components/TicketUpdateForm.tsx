@@ -9,6 +9,7 @@ import type {
 
 interface TicketUpdateFormProps {
   ticket: Ticket;
+  canEditTitle?: boolean;
   isUpdating: boolean;
   errorMessage: string | null;
   onUpdate: (updates: UpdateTicketRequest) => Promise<Ticket | null>;
@@ -24,6 +25,7 @@ const ticketStatuses: TicketStatus[] = [
 
 export default function TicketUpdateForm({
   ticket,
+  canEditTitle = true,
   isUpdating,
   errorMessage,
   onUpdate,
@@ -37,17 +39,18 @@ export default function TicketUpdateForm({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedTitle = title.trim();
-    if (!trimmedTitle) {
+    if (canEditTitle && !trimmedTitle) {
       setTitleError("Title cannot be empty.");
       return;
     }
 
     setTitleError(null);
     setSuccessMessage(null);
-    const updatedTicket = await onUpdate({
-      title: trimmedTitle,
-      status,
-    });
+    const updates: UpdateTicketRequest = { status };
+    if (canEditTitle) {
+      updates.title = trimmedTitle;
+    }
+    const updatedTicket = await onUpdate(updates);
     if (updatedTicket) {
       setTitle(updatedTicket.title);
       setStatus(updatedTicket.status);
@@ -66,22 +69,26 @@ export default function TicketUpdateForm({
       <h2 className="text-sm font-semibold text-slate-900">Update ticket</h2>
       <form
         aria-busy={isUpdating}
-        className="mt-5 grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)]"
+        className={`mt-5 grid gap-5 ${
+          canEditTitle ? "sm:grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)]" : ""
+        }`}
         noValidate
         onSubmit={handleSubmit}
       >
-        <Input
-          disabled={isUpdating}
-          error={titleError ?? undefined}
-          id="ticket-update-title"
-          label="Title"
-          onChange={(event) => {
-            setTitle(event.target.value);
-            clearMessages();
-          }}
-          required
-          value={title}
-        />
+        {canEditTitle && (
+          <Input
+            disabled={isUpdating}
+            error={titleError ?? undefined}
+            id="ticket-update-title"
+            label="Title"
+            onChange={(event) => {
+              setTitle(event.target.value);
+              clearMessages();
+            }}
+            required
+            value={title}
+          />
+        )}
         <div>
           <label
             className="mb-2 block text-sm font-medium text-slate-800"
@@ -117,7 +124,7 @@ export default function TicketUpdateForm({
           </p>
         )}
         <div className="sm:col-span-2">
-          <Button loading={isUpdating} type="submit">
+          <Button className={canEditTitle ? "" : "sm:col-span-2"} loading={isUpdating} type="submit">
             {isUpdating ? "Saving changes..." : "Save changes"}
           </Button>
         </div>

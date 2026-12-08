@@ -213,6 +213,89 @@ test("ticket list uses Bearer auth and preserves the response envelope", async (
   assert.deepEqual(await client.getTickets("sample-token"), envelope);
 });
 
+test("admin user listing uses Bearer auth and validates the safe user list", async () => {
+  const envelope = { data: [user], error: null, meta: {} };
+  const client = createApiClient(
+    "https://supportdesk.test/api",
+    async (input, init) => {
+      assert.equal(input, "https://supportdesk.test/api/users");
+      assert.equal(init?.method, "GET");
+      assert.equal(
+        new Headers(init?.headers).get("Authorization"),
+        "Bearer admin-token"
+      );
+      return jsonResponse(envelope);
+    }
+  );
+
+  assert.deepEqual(await client.getUsers("admin-token"), envelope);
+});
+
+test("admin ticket summary uses the protected summary endpoint", async () => {
+  const envelope = {
+    data: {
+      total: 4,
+      byStatus: { OPEN: 1, IN_PROGRESS: 1, RESOLVED: 1, CLOSED: 1 },
+    },
+    error: null,
+    meta: {},
+  };
+  const client = createApiClient(
+    "https://supportdesk.test/api",
+    async (input, init) => {
+      assert.equal(input, "https://supportdesk.test/api/tickets/dashboard/summary");
+      assert.equal(init?.method, "GET");
+      assert.equal(
+        new Headers(init?.headers).get("Authorization"),
+        "Bearer admin-token"
+      );
+      return jsonResponse(envelope);
+    }
+  );
+
+  assert.deepEqual(
+    await client.getTicketDashboardSummary("admin-token"),
+    envelope
+  );
+});
+
+test("ticket assignment sends the selected agent and Bearer auth", async () => {
+  const assignedTicket = {
+    ...ticket,
+    assignedAgentId: "agent-id",
+    assignedAgent: {
+      id: "agent-id",
+      name: "Alex Agent",
+      email: "alex@example.test",
+      role: "AGENT" as const,
+    },
+  };
+  const envelope = { data: assignedTicket, error: null, meta: {} };
+  const client = createApiClient(
+    "https://supportdesk.test/api",
+    async (input, init) => {
+      assert.equal(
+        input,
+        `https://supportdesk.test/api/tickets/${ticket.id}/assignment`
+      );
+      assert.equal(init?.method, "PATCH");
+      assert.equal(
+        new Headers(init?.headers).get("Authorization"),
+        "Bearer admin-token"
+      );
+      assert.deepEqual(JSON.parse(String(init?.body)), {
+        assignedAgentId: "agent-id",
+      });
+      return jsonResponse(envelope);
+    }
+  );
+
+  assert.deepEqual(
+    await client.assignTicket("admin-token", ticket.id, "agent-id"),
+    envelope
+  );
+});
+
 test("ticket detail uses Bearer auth and the encoded ticket ID", async () => {
   const envelope = { data: ticket, error: null, meta: {} };
   const client = createApiClient(
