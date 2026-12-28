@@ -1,0 +1,442 @@
+{
+  "name": "Day25-Webhook-Integration",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "supportdesk-ticket",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "f12f8acd-b1f7-4aee-8159-65cc1c1ab553",
+      "name": "Webhook",
+      "webhookId": "0b5ab298-7577-4e85-a779-068ef553142d"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "02a030c3-9bc1-4f32-bc34-3de2e0b5bf61",
+              "name": "ticketId",
+              "value": "={{ $json.body.ticketId }}",
+              "type": "string"
+            },
+            {
+              "id": "7dc2725f-671d-4f55-abba-efe41a233892",
+              "name": "title",
+              "value": "={{ $json.body.title }}",
+              "type": "string"
+            },
+            {
+              "id": "fb2098dd-a59a-4df7-ae49-b859a7f19bf6",
+              "name": "priority",
+              "value": "={{ $json.body.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "9c665346-6335-4496-add3-fd38b2d04ef8",
+              "name": "status",
+              "value": "={{ $json.body.status }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "ec928092-7768-477f-b799-fc29479d9400",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "f1bf7922-b14a-482f-bb71-0ecc4f0d62b3",
+              "leftValue": "={{ $json.priority }}",
+              "rightValue": "URGENT",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "4e386ce9-273f-4345-8dc4-3e05566ecc77",
+              "leftValue": "={{ $json.priority }}",
+              "rightValue": "HIGH",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        672,
+        0
+      ],
+      "id": "93dac32f-3ac1-4a17-b57e-0bcf1252dd61",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "47234c2b-77d3-4321-8fcd-e3f07baa80e8",
+              "name": "notificationType",
+              "value": "\tURGENT",
+              "type": "string"
+            },
+            {
+              "id": "6757d540-5659-401d-ba1a-a6d891cd2fa9",
+              "name": "message",
+              "value": "Urgent ticket requires immediate attention",
+              "type": "string"
+            },
+            {
+              "id": "a808697e-8856-4edf-834b-1d7c75214417",
+              "name": "=ticketId",
+              "value": "{{ $('Edit Fields').first().json.ticketId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        896,
+        -96
+      ],
+      "id": "f4a4168c-9149-4b33-b215-9e7f1cb41e9b",
+      "name": "Urgent Notification"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c42702fa-afb7-456f-9551-06f0b6154afd",
+              "name": "notificationType",
+              "value": "STANDARD",
+              "type": "string"
+            },
+            {
+              "id": "39f908a4-2d78-4d94-9bba-bc3fab8fc5d2",
+              "name": "message",
+              "value": "Standard ticket notification",
+              "type": "string"
+            },
+            {
+              "id": "89492489-db88-46f8-9ef4-fc90da708e5b",
+              "name": "ticketId",
+              "value": "={{ $('Edit Fields').first().json.ticketId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        896,
+        96
+      ],
+      "id": "1bd1af1a-ffa2-4b7d-966a-dc8ed5897a23",
+      "name": "Standard Notification"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "80f9e08e-7573-497a-8cae-98eb0d855c27",
+              "leftValue": "={{ $json.ticketId }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "3ce8ae8a-8403-4b67-9cf8-b2a7151d35fc",
+              "leftValue": "={{ $json.title }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "9fc9ee18-48b4-46c0-86e0-8371e37e9d1d",
+      "name": "Validation IF Node"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "bec53963-b6a3-4112-9c20-3dc9c97ba424",
+              "name": "notificationType",
+              "value": "INVALID",
+              "type": "string"
+            },
+            {
+              "id": "be7b1be8-a98e-4212-b58d-29d88b0091d2",
+              "name": "message",
+              "value": "Invalid ticket data received",
+              "type": "string"
+            },
+            {
+              "id": "e2275b72-b84e-4dd9-b6a5-f4bd6ba609ad",
+              "name": "error",
+              "value": "Ticket ID or Title is missing",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        208
+      ],
+      "id": "2b77c4cf-e22a-454e-8a24-149b2a2d4974",
+      "name": "Invalid Data Notification"
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:3000/invalid-api",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        16,
+        208
+      ],
+      "id": "358e282d-f3aa-4b29-ad1d-d2a4f79b8bb6",
+      "name": "API Failure Test",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "82c78dcb-c8bd-4e44-8a57-942ffb2fd171",
+              "name": "status",
+              "value": "\tFAILED",
+              "type": "string"
+            },
+            {
+              "id": "4730e092-6648-43a6-847f-b9af1b487192",
+              "name": "message",
+              "value": "SupportDesk API request failed",
+              "type": "string"
+            },
+            {
+              "id": "3002fc29-2616-4c19-93e6-d3dd6abeb6df",
+              "name": "errorCode",
+              "value": "404",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        240,
+        304
+      ],
+      "id": "20e0bec1-32d5-446d-861f-a114b819ab6e",
+      "name": "API Error Notification"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "26bd55c9-fdcb-4137-ab9a-af6d5fc91d33",
+              "name": "channel",
+              "value": "LOCAL_MOCK",
+              "type": "string"
+            },
+            {
+              "id": "f2d529aa-dc31-430b-9755-cf67c10a11c7",
+              "name": "deliveryStatus",
+              "value": "SENT",
+              "type": "string"
+            },
+            {
+              "id": "fb39a865-54ec-4342-9878-d7415462b45d",
+              "name": "message",
+              "value": "={{ $json.message }}",
+              "type": "string"
+            },
+            {
+              "id": "b2d4bcf3-985c-4ca0-b954-26d19be994bf",
+              "name": "ticketId",
+              "value": "={{ $('Edit Fields').first().json.ticketId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1120,
+        -96
+      ],
+      "id": "cc81b6e1-168c-48b9-9b89-53a360a7b233",
+      "name": "Mock Notification - Urgent"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Validation IF Node",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Urgent Notification",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Standard Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validation IF Node": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invalid Data Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API Failure Test": {
+      "main": [
+        [],
+        [
+          {
+            "node": "API Error Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Urgent Notification": {
+      "main": [
+        [
+          {
+            "node": "Mock Notification - Urgent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a4530b8b-bf9e-4d03-86d7-99a66e4453d5",
+  "meta": {
+    "instanceId": "3a432b543b13bd36a1f4f0af99b73ccb4c801c741546b218424dad00f46ba2b8"
+  },
+  "nodeGroups": [],
+  "id": "v7ploIJ9bMWOIivi",
+  "tags": []
+}

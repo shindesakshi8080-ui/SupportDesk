@@ -1,0 +1,186 @@
+{
+  "name": "Day25-Basic-Workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "77d9db1a-3331-49c2-a144-c3ee7ee70d0c",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "10056ec8-bed9-41c9-b200-7421b4547a4a",
+              "name": "ticketId",
+              "value": "TKT101",
+              "type": "string"
+            },
+            {
+              "id": "005bb44c-6434-4b8d-92ab-37aeeac0bf35",
+              "name": "title",
+              "value": "Login issue",
+              "type": "string"
+            },
+            {
+              "id": "26c42522-b9e6-4d3f-8992-adfdf0af7586",
+              "name": "priority",
+              "value": "HIGH",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "40d599a3-2363-4665-833c-cdc5799ffe70",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e3ace845-5da8-4a9f-8164-4a0e71499e50",
+              "leftValue": "={{ $json.priority}}",
+              "rightValue": "HIGH",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "05e866c8-07a5-41cb-85ec-fc68f432a011",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3612509c-2049-4c3e-b561-94647887bf02",
+              "name": "alert",
+              "value": "URGENT TICKET ALERT",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        -96
+      ],
+      "id": "a101956e-9e52-45f3-a8d3-4928403dfd2a",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "227cce6a-ca34-49d1-8032-e7ef6d37b653",
+              "name": "alert",
+              "value": "STANDARD TICKET ALERT",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        96
+      ],
+      "id": "cea10763-e04d-404a-8181-50df5433a24b",
+      "name": "Edit Fields2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "e5fab9a7-88a6-42d0-bef7-4a67fea19c7b",
+  "meta": {
+    "instanceId": "3a432b543b13bd36a1f4f0af99b73ccb4c801c741546b218424dad00f46ba2b8"
+  },
+  "nodeGroups": [],
+  "id": "L3QM1KVFyYBBYvMm",
+  "tags": []
+}
