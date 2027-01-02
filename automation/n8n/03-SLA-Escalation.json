@@ -1,0 +1,1562 @@
+{
+  "name": "[SD] 03 SLA escalation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -128,
+        0
+      ],
+      "id": "5294466d-bc32-4d07-a998-7581ddcd50b3",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:3000/api/tickets?limit=100",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Admin Login').first().json.data.token }}"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "name": "page",
+                    "value": "={{ $pageCount + 2 }}"
+                  }
+                ]
+              },
+              "limitPagesFetched": true,
+              "maxRequests": 10,
+              "requestInterval": 500
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        0
+      ],
+      "id": "dce2d756-1614-472f-894b-efe6364dcace",
+      "name": "Fetch Tickets",
+      "retryOnFail": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:3000/api/auth/login",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"email\": \"admin@supportdesk.test\",\n  \"password\": \"Admin@12345\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "4a783636-c9b8-43f2-885e-bfd58f00e5f7",
+      "name": "Admin Login"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "data",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        0
+      ],
+      "id": "b02dcd62-6b6d-40ae-84bf-266488ee866f",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "b1b2c92c-ed2b-4e8a-ba84-01e41aaaf721",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "RESOLVED",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            },
+            {
+              "id": "78dbd622-9095-4032-878b-d6daaaeaed5e",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "CLOSED",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        896,
+        0
+      ],
+      "id": "14836386-6859-49a9-ba40-ec75ed197fa4",
+      "name": "If (unassigned)"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "3dc7af24-f9df-4a9a-9402-c1e7fed8bcdb",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "RESOLVED",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            },
+            {
+              "id": "f997bb19-bdc3-4e23-807e-22561d2482ff",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "CLOSED",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        240,
+        240
+      ],
+      "id": "65551c7d-14a7-44b5-be32-6e41d5c0a104",
+      "name": "If (UNRESOLVED)"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const createdAt = new Date($json.createdAt);\nconst priority = $json.priority;\n\nconst eligibleStatus = [\"OPEN\", \"IN_PROGRESS\"].includes($json.status);\n\nlet slaHours = 0;\n\nif (priority === \"URGENT\") {\n  slaHours = 1;\n} else if (priority === \"HIGH\") {\n  slaHours = 4;\n}\n\nconst deadline = new Date(\n  createdAt.getTime() + slaHours * 60 * 60 * 1000\n);\n\nreturn {\n  json: {\n    ...$json,\n    testPriority: priority === \"MEDIUM\" ? \"HIGH\" : priority,\n    slaDeadline: deadline.toISOString(),\n    overdue: eligibleStatus && (\n      priority === \"MEDIUM\" || (\n        slaHours > 0 && deadline < new Date()\n      )\n    ),\n    overdueMinutes: 60\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        512,
+        224
+      ],
+      "id": "36bdc4fe-c24d-4620-8391-c1a1385f0f87",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "9c9967f8-cba4-46c8-b231-6d1c680697b5",
+              "leftValue": "={{ $json.overdue }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "a0ae1dc1-8d0c-4141-99ca-5863e6b6b2ec",
+              "leftValue": "={{ $json.assignedAgentId }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        704,
+        224
+      ],
+      "id": "148b2597-4ddd-403e-ab39-ddf5b3ae8c57",
+      "name": "IF (Overdue)"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.testPriority }}",
+                    "rightValue": "URGENT",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "7df30442-a250-4243-8c94-9fe9e21ec195"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "b8950e39-635e-46c4-906c-d5393d6f9c2b",
+                    "leftValue": "={{ $json.testPriority }}",
+                    "rightValue": "HIGH",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        928,
+        208
+      ],
+      "id": "53b6c18e-7127-43ba-9663-52d0c38c950e",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cd2347c2-dc6b-4a5b-8ff0-73f6786d750d",
+              "name": "notificationType",
+              "value": "P1 - Lead Alert",
+              "type": "string"
+            },
+            {
+              "id": "31aed815-dc61-4019-90c4-8e9054f22434",
+              "name": "ticketId",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "34cb2bbf-c5ef-4e7d-8260-6ca254f3f53a",
+              "name": "priority",
+              "value": "={{ $json.testPriority }}",
+              "type": "string"
+            },
+            {
+              "id": "a0b7f847-7b54-4b4f-9cb2-65838f226e2e",
+              "name": "deadline",
+              "value": "={{ $json.slaDeadline }}",
+              "type": "string"
+            },
+            {
+              "id": "01d08bbc-2646-426d-8908-2f570108c518",
+              "name": "overdueminutes",
+              "value": "={{ $json.overdueMinutes }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2928,
+        96
+      ],
+      "id": "6f7afd0e-813a-4116-b5e2-140ab94585ee",
+      "name": "P1 Lead Notification"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4fa76c2a-974d-4e64-86b9-4e0e7c31703f",
+              "name": "notificationType",
+              "value": "P2 - Team Alert",
+              "type": "string"
+            },
+            {
+              "id": "98b49bf2-f5a7-46de-a9fb-3c929483f0cf",
+              "name": "ticketId",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "58b2bc7c-d436-4c46-9fb1-e57f4b927ad9",
+              "name": "priority",
+              "value": "={{ $json.testPriority }}",
+              "type": "string"
+            },
+            {
+              "id": "dd223404-2d59-471f-9595-80c9ab4ea5f1",
+              "name": "deadline",
+              "value": "={{ $json.slaDeadline }}",
+              "type": "string"
+            },
+            {
+              "id": "789b3227-3090-44c4-9cfb-5dd3c350743c",
+              "name": "overdueMinutes",
+              "value": "={{ $json.overdueMinutes }}",
+              "type": "string"
+            },
+            {
+              "id": "524caeb0-735f-49fd-ba65-071f154c7408",
+              "name": "eventKey",
+              "value": "={{ $json.eventKey }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2848,
+        304
+      ],
+      "id": "ce7d9eed-6757-4888-89cf-0be3d82923cb",
+      "name": "P2 Team Notification"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "c474195c-ce2a-4fec-8ad6-f0b4f7d90377",
+              "leftValue": "={{ $json.existingRowId }}",
+              "rightValue": "null",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2672,
+        112
+      ],
+      "id": "c87162a9-4d13-41d6-9435-d8f0856513e3",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "fieldsToMatchString": "eventKey",
+        "joinMode": "enrichInput1",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        2160,
+        112
+      ],
+      "id": "0d63354f-e0fd-4f46-a6ad-a940e8ccbef3",
+      "name": "Merge "
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7164e73b-59b1-4cc6-8845-e1e517cfe37c",
+              "name": "eventKey",
+              "value": "={{ $json.id + '-' + $json.testPriority }}}",
+              "type": "string"
+            },
+            {
+              "id": "6a757e81-da55-4cc4-989b-9652ae400417",
+              "name": "existingRowId",
+              "value": "={{ $json.existingRowId ?? null }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2400,
+        112
+      ],
+      "id": "9a51e5c1-6b13-4bb3-97dd-1bb16e36c3c8",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2617b7bc-c9c8-4f83-a331-76a234263e34",
+              "name": "eventKey",
+              "value": "={{ $json.id + '-' + $json.testPriority }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1168,
+        96
+      ],
+      "id": "f149c832-e42d-4779-b8a0-711ff9b5af02",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "0SdhUqOuuiUcDBFg",
+          "mode": "list",
+          "cachedResultName": "supportdesk_sla_escalations",
+          "cachedResultUrl": "/projects/Q7ZO8d16NQNTV8dG/datatables/0SdhUqOuuiUcDBFg"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "eventKey",
+              "keyValue": "={{ $json.eventKey }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1680,
+        208
+      ],
+      "id": "d6726727-3b1f-4136-8992-ec245ca2485e",
+      "name": "Get row(s)",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "0SdhUqOuuiUcDBFg",
+          "mode": "list",
+          "cachedResultName": "supportdesk_sla_escalations",
+          "cachedResultUrl": "/projects/Q7ZO8d16NQNTV8dG/datatables/0SdhUqOuuiUcDBFg"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "eventKey": "={{ $('Edit Fields').item.json.eventKey }}",
+            "ticketId": "={{ $json.ticketId }}",
+            "priority": "={{ $json.priority }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "eventKey",
+              "displayName": "eventKey",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ticketId",
+              "displayName": "ticketId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "notificationStatus",
+              "displayName": "notificationStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "commentStatus",
+              "displayName": "commentStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3120,
+        96
+      ],
+      "id": "1e7bcfcf-f6e4-4b49-b88e-ceaa1eeeb8b7",
+      "name": "Insert row"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "0SdhUqOuuiUcDBFg",
+          "mode": "list",
+          "cachedResultName": "supportdesk_sla_escalations",
+          "cachedResultUrl": "/projects/Q7ZO8d16NQNTV8dG/datatables/0SdhUqOuuiUcDBFg"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "eventKey": "={{ $json.eventKey }}",
+            "ticketId": "={{ $json.ticketId }}",
+            "notificationStatus": "=",
+            "priority": "={{ $json.priority }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "eventKey",
+              "displayName": "eventKey",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ticketId",
+              "displayName": "ticketId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "notificationStatus",
+              "displayName": "notificationStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "commentStatus",
+              "displayName": "commentStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3040,
+        320
+      ],
+      "id": "b438132f-4d3b-424f-ad90-1b72395e98c6",
+      "name": "Insert row1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d2973d2c-bbeb-41b2-a3fe-22f76b39283f",
+              "name": "eventKey",
+              "value": "={{ $json.id }}-{{ $json.testPriority }}",
+              "type": "string"
+            },
+            {
+              "id": "da5e77a6-bec1-47f8-a0eb-9046676e0977",
+              "name": "",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1152,
+        304
+      ],
+      "id": "73fb0d81-cfa4-4c79-8fb0-570272a94afc",
+      "name": "Edit Fields2"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "0SdhUqOuuiUcDBFg",
+          "mode": "list",
+          "cachedResultName": "supportdesk_sla_escalations",
+          "cachedResultUrl": "/projects/Q7ZO8d16NQNTV8dG/datatables/0SdhUqOuuiUcDBFg"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "eventKey",
+              "keyValue": "={{ $json.eventKey}}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1472,
+        416
+      ],
+      "id": "355e338f-9443-4cdd-ac96-0fa7351adb10",
+      "name": "Get row(s)1",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "0d6d7033-7209-4800-8ada-dda899c7831d",
+              "leftValue": "={{ $json.existingRowId }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2592,
+        320
+      ],
+      "id": "707d97ec-018b-4828-885a-3894a9ff6ddc",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        2352,
+        336
+      ],
+      "id": "aa4838ed-571d-4e75-9669-6e3aaa565f9b",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1bc47515-3dae-42d7-b4b1-ab6f999c1c82",
+              "name": "existingRowId",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2192,
+        400
+      ],
+      "id": "b936d8fc-a6f9-49d3-879d-a5820b780c2e",
+      "name": "Check Existing Record"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "c6304301-1319-4a11-80d1-6d0a839f4583",
+              "leftValue": "notificationStatus",
+              "rightValue": "SUCCESS",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "00f43387-2ac8-4e59-b6a2-bccb4a63cc5b",
+              "leftValue": "commentStatus",
+              "rightValue": "FAILED",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1696,
+        416
+      ],
+      "id": "b34095c0-ef38-477b-973c-d2395c39c770",
+      "name": "Comment Recovery Check"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "0SdhUqOuuiUcDBFg",
+          "mode": "list",
+          "cachedResultName": "supportdesk_sla_escalations",
+          "cachedResultUrl": "/projects/Q7ZO8d16NQNTV8dG/datatables/0SdhUqOuuiUcDBFg"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "notificationStatus",
+              "keyValue": "SUCCESS"
+            },
+            {
+              "keyName": "commentStatus",
+              "keyValue": "FAILED"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        272,
+        480
+      ],
+      "id": "6d88f96d-21e7-4764-a9e2-a91a90667894",
+      "name": "Get Failed Comments for Recovery"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://host.docker.internal:3000/api/tickets/{{ $json.ticketId }}/comments",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $('Admin Login').first().json.data.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"message\": \"Automated SLA escalation follow-up: notification was already sent. Retrying the internal escalation comment.\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        512,
+        496
+      ],
+      "id": "04f926bc-f1d1-4b8a-97b6-e21a4bcc11b5",
+      "name": "Retry Failed Comment"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "0SdhUqOuuiUcDBFg",
+          "mode": "list",
+          "cachedResultName": "supportdesk_sla_escalations",
+          "cachedResultUrl": "/projects/Q7ZO8d16NQNTV8dG/datatables/0SdhUqOuuiUcDBFg"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "eventKey",
+              "keyValue": "={{ $('Get Failed Comments for Recovery').item.json.eventKey }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "commentStatus": "SUCCESS"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "eventKey",
+              "displayName": "eventKey",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ticketId",
+              "displayName": "ticketId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "notificationStatus",
+              "displayName": "notificationStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "commentStatus",
+              "displayName": "commentStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        736,
+        496
+      ],
+      "id": "976f80f9-3ab5-4a22-afaf-9ac461795f09",
+      "name": "Mark Comment Success"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "48a0810f-ffcc-43ab-a8d0-a52f2c26f93f",
+              "name": "existingRowId",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1904,
+        208
+      ],
+      "id": "578e815e-cdff-4bf8-9f5f-ce71de6ba349",
+      "name": "P1 Check Existing Record"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "155DsjzuQEdH9g1U",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/155DsjzuQEdH9g1U",
+          "cachedResultName": "[SD] Notify"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "notificationType": "P1 - Lead Alert",
+            "ticketId": "={{ $('P1 Lead Notification').item.json.ticketId }}",
+            "priority": "={{ $('P1 Lead Notification').item.json.priority }}",
+            "deadline": "={{ $('P1 Lead Notification').item.json.deadline }}",
+            "overdueMinutes": "={{ 60 }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "notificationType",
+              "displayName": "notificationType",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "ticketId",
+              "displayName": "ticketId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "deadline",
+              "displayName": "deadline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "overdueMinutes",
+              "displayName": "overdueMinutes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        3344,
+        96
+      ],
+      "id": "29f112c2-392d-467b-a8f1-0ef0fdbd7dac",
+      "name": "Call '[SD] Notify'"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "155DsjzuQEdH9g1U",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/155DsjzuQEdH9g1U",
+          "cachedResultName": "[SD] Notify"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "notificationType": "P2 - Team Alert",
+            "ticketId": "={{ $('P2 Team Notification').item.json.ticketId }}",
+            "priority": "={{ $('P2 Team Notification').item.json.priority }}",
+            "deadline": "={{ $('P2 Team Notification').item.json.deadline }}",
+            "overdueMinutes": "={{ 60 }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "notificationType",
+              "displayName": "notificationType",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "ticketId",
+              "displayName": "ticketId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "deadline",
+              "displayName": "deadline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "overdueMinutes",
+              "displayName": "overdueMinutes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        3264,
+        320
+      ],
+      "id": "59cd7b8b-7edf-4fc2-9759-9544b81e83dc",
+      "name": "Call '[SD] Notify'1",
+      "alwaysOutputData": true
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Admin Login",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Admin Login": {
+      "main": [
+        [
+          {
+            "node": "Fetch Tickets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Failed Comments for Recovery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Tickets": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "If (unassigned)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If (unassigned)": {
+      "main": [
+        [
+          {
+            "node": "If (UNRESOLVED)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If (UNRESOLVED)": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "IF (Overdue)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF (Overdue)": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "P1 Lead Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge ": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Get row(s)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s)": {
+      "main": [
+        [
+          {
+            "node": "P1 Check Existing Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "P1 Lead Notification": {
+      "main": [
+        [
+          {
+            "node": "Insert row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "P2 Team Notification": {
+      "main": [
+        [
+          {
+            "node": "Insert row1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields2": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get row(s)1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s)1": {
+      "main": [
+        [
+          {
+            "node": "Comment Recovery Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "P2 Team Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Existing Record": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Comment Recovery Check": {
+      "main": [
+        [
+          {
+            "node": "Check Existing Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Failed Comments for Recovery": {
+      "main": [
+        [
+          {
+            "node": "Retry Failed Comment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry Failed Comment": {
+      "main": [
+        [
+          {
+            "node": "Mark Comment Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "P1 Check Existing Record": {
+      "main": [
+        [
+          {
+            "node": "Merge ",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Insert row": {
+      "main": [
+        [
+          {
+            "node": "Call '[SD] Notify'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert row1": {
+      "main": [
+        [
+          {
+            "node": "Call '[SD] Notify'1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false,
+    "errorWorkflow": "L4MJifOrlDciPpNT"
+  },
+  "versionId": "c15e8c36-e035-4452-8518-883d482d928d",
+  "meta": {
+    "instanceId": "3a432b543b13bd36a1f4f0af99b73ccb4c801c741546b218424dad00f46ba2b8"
+  },
+  "nodeGroups": [],
+  "id": "Cs9imkwHeMbjxLvw",
+  "tags": []
+}

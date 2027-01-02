@@ -1,0 +1,186 @@
+{
+  "name": "[SD] 04 Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "5cfe9e3a-adef-41c7-944e-860140a2126e",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fd3d5b8e-30f8-476f-973c-8691ca16f7af",
+              "name": "workflowName",
+              "value": "={{ $json.workflow.name }}",
+              "type": "string"
+            },
+            {
+              "id": "b92ccd30-300e-42a1-82e6-15852798b256",
+              "name": "executionUrl",
+              "value": "={{ $json.execution.url }}",
+              "type": "string"
+            },
+            {
+              "id": "bd62bcf7-0c63-40ce-928f-d7cd34732150",
+              "name": "failedNode",
+              "value": "={{ $json.execution.lastNodeExecuted }}",
+              "type": "string"
+            },
+            {
+              "id": "ba8d6d5f-234c-4e0a-b9d8-c45175a805f2",
+              "name": "errorMessage",
+              "value": "={{ $json.execution.error.message }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "15385b33-b56c-4120-b6fc-5a77cd00796f",
+      "name": "Format Error Details"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e713eac0-4748-459c-8fbd-5f8811ff34d9",
+              "leftValue": "={{ $json.errorMessage }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "afb9fa8d-5806-4087-aa32-ade6b50dfc2b",
+      "name": "Check Error Details"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "aca02b76-6ada-42b4-8e1e-ae5ebfd42c8d",
+              "name": "alertType",
+              "value": "Workflow Failure",
+              "type": "string"
+            },
+            {
+              "id": "708e2b1a-dc39-4995-84aa-8c0e93f7986b",
+              "name": "=workflowName ",
+              "value": "={{ $json.workflowName }}",
+              "type": "string"
+            },
+            {
+              "id": "8d3b13dd-f687-4f63-82a0-b3054ccbd14b",
+              "name": "=failedNode",
+              "value": "= {{ $json.failedNode }}",
+              "type": "string"
+            },
+            {
+              "id": "b58d7756-777b-4529-8adc-2e5378533054",
+              "name": "=errorMessage ",
+              "value": "= {{ $json.errorMessage }}",
+              "type": "string"
+            },
+            {
+              "id": "51ed3acc-af28-46ff-8e9c-52ff5be5c184",
+              "name": "=executionUrl ",
+              "value": "={{ $json.executionUrl }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        -96
+      ],
+      "id": "17b5f888-012b-4152-a9d1-3730174d6020",
+      "name": "Prepare Error Alert"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format Error Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error Details": {
+      "main": [
+        [
+          {
+            "node": "Check Error Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Error Details": {
+      "main": [
+        [
+          {
+            "node": "Prepare Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "89650844-49fd-4790-8c25-35882ce7d011",
+  "meta": {
+    "instanceId": "3a432b543b13bd36a1f4f0af99b73ccb4c801c741546b218424dad00f46ba2b8"
+  },
+  "nodeGroups": [],
+  "id": "L4MJifOrlDciPpNT",
+  "tags": []
+}
